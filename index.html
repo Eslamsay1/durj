@@ -115,5 +115,12 @@ const bkDone=m=>{S.lastBk=Date.now();msg=m;save();draw()};
 function saveBk(){const a=document.createElement('a');a.href=URL.createObjectURL(bkFile());a.download=bkFile().name;a.click();bkDone('النسخة نزلت في التنزيلات. ابعتها لنفسك عشان تفضل برّه الموبايل')}
 async function shareBk(){const d={files:[bkFile()]};if(!navigator.canShare||!navigator.canShare(d)){msg='المشاركة مش متاحة هنا، استخدم "احفظ النسخة"';draw();return}try{await navigator.share(d);bkDone('اتبعتت')}catch(e){}}
 function pickBk(el){const file=el.files[0];if(!file)return;const r=new FileReader();r.onload=()=>{$('bk').value=r.result;msg='الملف اتقرا. دوس "استرجع النسخة" تحت عشان يتطبق';document.querySelector('[role=status]').textContent=msg};r.readAsText(file)}
+let ac;
+function beep(low){if(S.mute)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();(low?[[659,0],[523,.3]]:[[1047,0],[1319,.1],[1568,.2]]).forEach(([hz,d])=>[[1,.22],[2,.05]].forEach(([m,vol])=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+d;o.type='sine';o.frequency.value=hz*m;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(vol,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+.7);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.75)}))}catch(e){}}
+const sndMove=move;
+move=function(sale){const n=S.tx.length;sndMove(sale);const t=S.tx[n];if(sale&&t){const x=S.items.find(x=>x.n===t.n);beep(x&&x.q<=x.min)}};
+const sndDraw=draw;
+draw=function(){sndDraw();if(!locked()&&tab==='menu')$('v').innerHTML+=btn(S.mute?'شغل صوت التنبيه':'اقفل صوت التنبيه','toggleSound()')};
+function toggleSound(){S.mute=!S.mute;save();draw();beep()}
 draw();
 </script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
