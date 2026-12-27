@@ -41,7 +41,7 @@ if(!x||!(q>0))msg='اختار الصنف واكتب الكمية';else if(sale&&
 const text=t=>`فاتورة دُرْج\nالتاريخ: ${day(t.d)}\n${t.c?'الزبون: '+t.c+'\n':''}${t.n}\n${t.q} × ${f(t.total/t.q)} = ${f(t.total)} ج.م\n${t.credit?'آجل':'مدفوع'}\nشكراً لتعاملكم معنا`;
 function bill(i){inv=text(S.tx[i]);msg='';draw();scrollTo(0,0)}
 function copy(){$('inv').select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}msg=ok?'اتنسخت، الصقها للزبون':'حدد النص وانسخه';document.querySelector('[role=status]').textContent=msg}
-function undo(i){if(!sure('u'+i))return;const t=S.tx[i],x=S.items.find(x=>x.n===t.n);if(x&&!t.sale&&x.q<t.q){msg='مينفعش: البضاعة دي اتباع منها'}else{if(x){x.q+=t.sale?t.q:-t.q;if(t.sale)x.sold-=t.q}S.profit-=t.profit;S.tx.splice(i,1);msg='اتلغت';inv='';save()}draw()}
+function undo(i){if(!sure('u'+i))return;const t=S.tx[i],x=findItemByName(t.n);if(x&&!t.sale&&x.q<t.q){msg='مينفعش: البضاعة دي اتباع منها'}else{if(x){x.q+=t.sale?t.q:-t.q;if(t.sale)x.sold-=t.q}S.profit-=t.profit;S.tx.splice(i,1);msg='اتلغت';inv='';save()}draw()}
 function keep(){const n=$('nn').value.trim(),[b,s,min,q]=['nb','ns','nm','nq'].map(k=>+$(k).value);
 if(!n||[b,s,min,q].some(v=>!(v>=0)))msg='راجع البيانات';else if(S.items.some((x,i)=>x.n===n&&i!==edit))msg='الصنف موجود';else{const old=S.items[edit];if(old){Object.assign(old,{n,b,s,min,q})}else S.items.push({n,b,s,min,q,sold:0});edit=-1;msg='اتحفظ';save()}draw()}
 function del(i){if(!sure('d'+i))return;S.items.splice(i,1);edit=-1;msg='اتحذف';save();draw()}
@@ -151,7 +151,7 @@ if(!x||!(q>0))return cMove(false);const cost=raw===''?x.b:+raw;if(!(cost>=0)){sa
 const oq=x.q,ob=x.b;x.b=cost;cMove(false);x.b=ob;if(S.tx.length>n){x.q=oq;avg(x,q,q*cost);x.q=oq+q;save();draw()}};
 undo=function(i){X2();const t=S.tx[i];if(!sure('u'+i))return;const x=findItemByName(t.n);
 if(!x)msg='مينفعش: الصنف اتحذف';
-else if(!t.sale&&!t.ret&&(x.q<t.q||S.tx.slice(i+1).some(a=>a.n===t.n&&(a.sale||a.ret))))msg='مينفعش: حصل بيع أو مرتجع للصنف بعد الشرا ده. ألغيهم الأول';
+else if(!t.sale&&!t.ret&&(x.q<t.q||S.tx.slice(i+1).some(a=>findItemByName(a.n)===x&&(a.sale||a.ret))))msg='مينفعش: حصل بيع أو مرتجع للصنف بعد الشرا ده. ألغيهم الأول';
 else{if(t.sale){avg(x,t.q,t.total-t.profit);x.q+=t.q;x.sold-=t.q;S.profit-=t.profit}else if(t.ret){avg(x,t.q,t.total);x.q+=t.q}else{avg(x,-t.q,-t.total);x.q-=t.q}
 S.void.push({k:'tx',at:Date.now(),r:t});S.tx.splice(i,1);inv='';msg='اتلغت واتحفظت في السجل';save()}draw()};
 delExp=function(i){X2();if(!sure('e'+i))return;S.void.push({k:'exp',at:Date.now(),r:S.exp[i]});S.exp.splice(i,1);msg='اتلغى واتحفظ في السجل';save();draw()};
@@ -191,9 +191,9 @@ function cancelInv(k){const L=lines(k).map(a=>a[0]),ids=L.map(t=>t.id);if(!L.len
 if((no&&S.pay.some(p=>p.no===no))||S.tx.some(t=>t.cr&&ids.includes(t.ref)&&!L.includes(t)))return say('مينفعش: الفاتورة عليها دفعات أو مرتجع. ألغيهم الأول');
 for(const t of L){const x=findItemByName(t.n);if(!x||x.q+t.q<0)return say('مينفعش: الصنف اتحذف أو رصيده مش كفاية')}
 if(!sure('inv'+k))return;const refunds=S.pay.filter(p=>L.some(t=>t.cr&&p.rid===t.id));
-L.forEach(t=>{back(t,S.items.find(x=>x.n===t.n));S.void.push({k:'tx',at:Date.now(),r:t});S.tx.splice(S.tx.indexOf(t),1)});
+L.forEach(t=>{back(t,findItemByName(t.n));S.void.push({k:'tx',at:Date.now(),r:t});S.tx.splice(S.tx.indexOf(t),1)});
 refunds.forEach(p=>{S.void.push({k:'pay',at:Date.now(),r:p});S.pay.splice(S.pay.indexOf(p),1)});inv='';msg='اتلغت واتحفظت في السجل';save();draw()}
-function giveBack(i){const t=S.tx[i],x=S.items.find(x=>x.n===t.n),q=+$('r'+i).value;t.id=t.id||'L'+t.d+'-'+i;
+function giveBack(i){const t=S.tx[i],x=findItemByName(t.n),q=+$('r'+i).value;t.id=t.id||'L'+t.d+'-'+i;
 const done=-total(S.tx.filter(a=>a.cr&&a.ref===t.id).map(a=>a.q));if(!x)return say('الصنف اتحذف');if(!(q>0&&q<=t.q-done))return say('الكمية لازم تكون لحد '+(t.q-done));
 const no=t.no||0,value=r4(t.total/t.q*q),profit=r4(t.profit/t.q*q),id='R'+Date.now()+'-'+S.tx.length,rest=t.credit?Math.max(0,owed(t.c,no)):0,costBefore=x.b;
 avg(x,q,value-profit);x.q+=q;x.sold-=q;S.profit=r4(S.profit-profit);
@@ -243,7 +243,7 @@ function cancelReturn(id){
   X2();
   const i=S.tx.findIndex(t=>t.cr&&t.id===id);
   if(i<0)return say('المرتجع مش موجود');
-  const t=S.tx[i],x=S.items.find(a=>a.n===t.n),qty=Math.abs(t.q);
+  const t=S.tx[i],x=findItemByName(t.n),qty=Math.abs(t.q);
   if(!x)return say('مينفعش: الصنف اتحذف');
   if(S.tx.slice(i+1).some(a=>findItemByName(a.n)===x)||S.adj.some(a=>a.n===t.n&&a.d>t.d))
     return say('مينفعش إلغاء المرتجع بعد حركات أحدث للصنف. راجع الحركات الأحدث أولاً.');
