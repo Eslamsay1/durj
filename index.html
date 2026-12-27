@@ -17,7 +17,7 @@ nav button{margin:0;background:none;color:var(--m)}nav button[aria-current=true]
 </style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f766e"></head><body><main id="v"></main><nav id="n"></nav><script>
 const K='makhzany';
 let S={items:[{n:'شاشة سامسونج A12',b:450,s:600,min:3,q:2,sold:3},{n:'بطارية آيفون 11',b:300,s:450,min:4,q:5,sold:1},{n:'اسكرينة حماية',b:10,s:30,min:25,q:20,sold:30}],profit:1200};
-try{const d=JSON.parse(localStorage.getItem(K));if(d&&d.items)S=d}catch(e){}
+try{const d=JSON.parse(localStorage.getItem(K));if(d&&d.items)S=d}catch(e){try{const r=localStorage.getItem(K);r&&localStorage.setItem(K+'_corrupt',r)}catch(_){}}
 const fix=()=>{S.tx=S.tx||[];S.pay=S.pay||[]};fix();
 let tab='home',msg='',edit=-1,ask='',inv='';
 const $=id=>document.getElementById(id),f=x=>Math.round(x*100)/100,esc=t=>String(t??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -122,5 +122,25 @@ move=function(sale){const n=S.tx.length;sndMove(sale);const t=S.tx[n];if(sale&&t
 const sndDraw=draw;
 draw=function(){sndDraw();if(!locked()&&tab==='menu')$('v').innerHTML+=btn(S.mute?'شغل صوت التنبيه':'اقفل صوت التنبيه','toggleSound()')};
 function toggleSound(){S.mute=!S.mute;save();draw();beep()}
+const BK=K+'_before';let pend='';
+function badData(d){const num=v=>typeof v==='number'&&isFinite(v),str=v=>typeof v==='string',obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v),all=(a,ok)=>a===undefined||(Array.isArray(a)&&a.every(x=>obj(x)&&ok(x)));
+if(!obj(d)||!Array.isArray(d.items))return'مفيش قايمة أصناف';
+if(!all(d.items,x=>str(x.n)&&['b','s','min','q'].every(k=>num(x[k])&&x[k]>=0)))return'فيه صنف بياناته ناقصة أو سالبة';
+if(!num(d.profit))return'رقم المكسب غلط';
+if(!all(d.tx,t=>str(t.n)&&num(t.q)&&t.q>0&&num(t.total)&&num(t.profit)&&num(t.d)))return'سجل العمليات تالف';
+if(!all(d.pay,p=>str(p.c)&&num(p.v))||!all(d.spay,p=>str(p.n)&&num(p.v)))return'سجل الدفعات تالف';
+if(!all(d.exp,e=>num(e.v)&&num(e.d)&&['مصروف محل','مصروف موظف','مرتب موظف'].includes(e.t)))return'سجل المصروفات تالف';
+if(['sup','emp'].some(k=>d[k]!==undefined&&!(Array.isArray(d[k])&&d[k].every(str))))return'أسماء الموردين أو الموظفين تالفة';
+return''}
+const keepOld=()=>{try{localStorage.setItem(BK,JSON.stringify(S));return true}catch(e){msg='مقدرتش أحفظ البيانات الحالية، فمغيرتش حاجة';return false}};
+const apply=d=>{S=d;fix();X();save()};
+restore=function(){const text=$('bk').value;let d,why;try{d=JSON.parse(text);why=badData(d)}catch(e){why='النص مش كامل أو مش نسخة'}
+if(why){pend='';msg='النسخة اترفضت: '+why}else if(pend!==text){pend=text;msg=`النسخة سليمة: ${d.items.length} صنف و${(d.tx||[]).length} عملية. دوس "استرجع" تاني عشان تحل محل الحالية`;draw();$('bk').value=text;return}else if(keepOld()){apply(d);pend='';msg='رجعت'}
+draw();$('bk').value=text};
+function undoRestore(){if(!sure('back'))return;try{const d=JSON.parse(localStorage.getItem(BK));if(badData(d))throw 0;apply(d);msg='رجعت البيانات اللي قبل الاسترجاع'}catch(e){msg='مفيش نسخة سابقة سليمة'}draw()}
+const oldWipe=wipe;
+wipe=function(){if(ask==='w'&&!keepOld()){draw();return}oldWipe()};
+const gDraw=draw;
+draw=function(){gDraw();let has=false;try{has=!!localStorage.getItem(BK)}catch(e){}if(has&&!locked()&&tab==='more')$('v').innerHTML+=btn('رجّع البيانات اللي قبل آخر استرجاع أو مسح','undoRestore()')};
 draw();
 </script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
