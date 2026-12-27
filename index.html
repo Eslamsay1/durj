@@ -1,0 +1,52 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>مخزني</title>
+<meta name="claude:search" content="دُرْج: تطبيق مخزون عربي لمحل صغير. تسجل الأصناف والبيع والشراء وتتابع النواقص والمكسب. Arabic inventory management app.">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f4;--c:#fff;--t:#10252b;--m:#5d7278;--a:#0f766e;--w:#c2410c;--l:#d5dfe2;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1b1f;--c:#152a30;--t:#e8f1f2;--m:#93aab0;--a:#2dd4bf;--w:#fb923c;--l:#27454d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0d1b1f;--c:#152a30;--t:#e8f1f2;--m:#93aab0;--a:#2dd4bf;--w:#fb923c;--l:#27454d;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px Cairo,Tahoma,sans-serif}main{max-width:640px;margin:auto;padding:16px 16px 90px}
+h1{margin:0 0 12px;font-weight:900}.logo{display:flex;gap:12px;align-items:center;margin-bottom:14px}.logo h1{margin:0;line-height:1.3}h2{font-size:1.05rem;margin:20px 0 8px}
+.box{background:var(--c);border:1px solid var(--l);border-radius:14px;padding:14px;margin-bottom:10px}
+.big{font-size:2.4rem;font-weight:900;color:var(--a)}.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.m{color:var(--m);font-size:.85rem}
+.bar{height:8px;background:var(--l);border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--a)}.low .bar i{background:var(--w)}.low b{color:var(--w)}
+input,select,button,textarea{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid var(--l);background:var(--c);color:var(--t);margin-bottom:8px}
+button{background:var(--a);color:var(--bg);font-weight:700;border:0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:var(--c);border-top:1px solid var(--l)}
+nav button{margin:0;background:none;color:var(--m)}nav button[aria-current=true]{background:var(--a);color:var(--bg)}
+</style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f766e"></head><body><main id="v"></main><nav id="n"></nav><script>
+const K='makhzany';
+let S={items:[{n:'شاشة سامسونج A12',b:450,s:600,min:3,q:2,sold:3},{n:'بطارية آيفون 11',b:300,s:450,min:4,q:5,sold:1},{n:'اسكرينة حماية',b:10,s:30,min:25,q:20,sold:30}],profit:1200};
+try{const d=JSON.parse(localStorage.getItem(K));if(d&&d.items)S=d}catch(e){}
+const fix=()=>{S.tx=S.tx||[];S.pay=S.pay||[]};fix();
+let tab='home',msg='',edit=-1,ask='',inv='';
+const $=id=>document.getElementById(id),f=x=>Math.round(x*100)/100,esc=t=>String(t??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){msg='الحفظ مش شغال على المتصفح ده'}};
+const day=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const inp=(id,p,v='',t='number')=>`<input id="${id}" type="${t}" placeholder="${p}" aria-label="${p}" value="${esc(v)}">`;
+const btn=(t,fn)=>`<button onclick="${fn}">${t}</button>`;
+const sure=k=>{if(ask===k){ask='';return true}ask=k;msg='دوس تاني للتأكيد';draw();return false};
+function debts(){const d=new Map,add=(n,v)=>d.set(n,(d.get(n)||0)+v);S.tx.forEach(t=>t.credit&&add(t.c,t.total));S.pay.forEach(p=>add(p.c,-p.v));return[...d].filter(a=>Math.abs(a[1])>.001)}
+function report(title,len){const now=day(Date.now()).slice(0,len),r=S.tx.filter(t=>t.sale&&day(t.d).slice(0,len)===now),sum=k=>f(r.reduce((a,t)=>a+t[k],0));return`<div class="box"><b>${title}</b><div>المبيعات: ${sum('total')} ج.م</div><div>المكسب: ${sum('profit')} ج.م</div><div class="m">${r.length} عملية بيع</div></div>`}
+function draw(){const I=S.items;let h='';
+if(tab==='home'){const low=I.filter(x=>x.q<=x.min);h=`<header class="logo"><div><h1>دُرْج</h1><div class="m">كل بضاعتك في دُرج</div></div></header><div class="box"><div class="m">إجمالي المكسب</div><div class="big">${f(S.profit)} ج.م</div></div><div class="g"><div class="box"><div class="m">قيمة المخزون</div><b>${f(I.reduce((a,x)=>a+x.q*x.b,0))} ج.م</b></div><div class="box"><div class="m">ديون الزباين</div><b>${f(debts().reduce((a,x)=>a+x[1],0))} ج.م</b></div></div>${report('النهارده',10)}${report('الشهر ده',7)}<h2>محتاج تطلبه</h2>${low.map(x=>`<div class="box low"><b>${esc(x.n)}</b> (${x.q})</div>`).join('')||'<p>كله تمام.</p>'}`}
+if(tab==='move')h=`<h1>بيع وشراء</h1><select id="i" aria-label="الصنف">${I.map((x,i)=>`<option value="${i}">${esc(x.n)} (${x.q})</option>`).join('')}</select>${inp('q','الكمية')}${inp('c','اسم الزبون','','text')}<label><input type="checkbox" id="cr" style="width:auto"> بيع آجل (شُكُك)</label>${btn('سجل بيع','move(true)')}${btn('سجل شراء','move(false)')}<p role="status">${msg}</p>${inv?`<h2>الفاتورة</h2><textarea id="inv" rows="7" readonly>${esc(inv)}</textarea>${btn('انسخ الفاتورة','copy()')}`:''}<h2>آخر العمليات</h2>${S.tx.map((t,i)=>`<div class="box">${t.sale?'بيع':'شراء'} ${t.q} × ${esc(t.n)} = ${f(t.total)} ج.م<div class="m">${day(t.d)} ${esc(t.c)} ${t.credit?'(آجل)':''}</div>${t.sale?btn('الفاتورة',`bill(${i})`):''}${btn('إلغاء العملية',`undo(${i})`)}</div>`).reverse().slice(0,15).join('')}`;
+if(tab==='items'){const x=I[edit]||{};h=`<h1>الأصناف</h1><h2>${edit<0?'صنف جديد':'تعديل الصنف'}</h2>${inp('nn','اسم الصنف',x.n,'text')}${inp('nb','سعر الشراء',x.b)}${inp('ns','سعر البيع',x.s)}${inp('nm','الحد الأدنى',x.min)}${inp('nq','الرصيد',x.q)}${btn('احفظ الصنف','keep()')}<p role="status">${msg}</p>${I.map((x,i)=>`<div class="box ${x.q<=x.min?'low':''}"><b>${esc(x.n)}</b><div>الرصيد ${x.q}، سعر البيع ${x.s} ج.م</div><div class="g">${btn('تعديل',`edit=${i};msg='';draw();scrollTo(0,0)`)}${btn('حذف',`del(${i})`)}</div></div>`).join('')}`}
+if(tab==='debt'){const d=debts();h=`<h1>ديون الزباين</h1><p role="status">${msg}</p>${d.map(([n,v],i)=>`<div class="box"><b>${esc(n)}</b><div>${v>0?'عليه':'له'} ${f(Math.abs(v))} ج.م</div>${v>0?inp('p'+i,'المبلغ المدفوع')+btn('سجل السداد',`paid(${i})`):''}</div>`).join('')||'<p>مفيش ديون. سجل بيع آجل من صفحة البيع.</p>'}`}
+if(tab==='more')h=`<h1>النسخة الاحتياطية</h1><p class="m">البيانات على المتصفح ده بس. انسخ النص واحفظه.</p><textarea id="bk" rows="6">${esc(JSON.stringify(S))}</textarea>${btn('استرجع النسخة','restore()')}${btn('امسح الكل وابدأ من جديد','wipe()')}<p role="status">${msg}</p>`;
+$('v').innerHTML=h;
+$('n').innerHTML=[['home','الرئيسية'],['move','بيع'],['items','الأصناف'],['debt','الديون'],['more','نسخة']].map(a=>`<button aria-current="${tab===a[0]}" onclick="tab='${a[0]}';msg='';ask='';inv='';edit=-1;draw()">${a[1]}</button>`).join('')}
+function move(sale){const x=S.items[$('i').value],q=+$('q').value,c=$('c').value.trim(),credit=sale&&$('cr').checked;
+if(!x||!(q>0))msg='اختار الصنف واكتب الكمية';else if(sale&&q>x.q)msg='الكمية أكبر من الرصيد';else if(credit&&!c)msg='اكتب اسم الزبون للبيع الآجل';else{x.q+=sale?-q:q;const t={d:Date.now(),n:x.n,q,sale,c,credit,total:q*(sale?x.s:x.b),profit:sale?q*(x.s-x.b):0};S.tx.push(t);S.profit+=t.profit;if(sale)x.sold+=q;inv=sale?text(t):'';msg='اتسجلت';save()}draw()}
+const text=t=>`فاتورة دُرْج\nالتاريخ: ${day(t.d)}\n${t.c?'الزبون: '+t.c+'\n':''}${t.n}\n${t.q} × ${f(t.total/t.q)} = ${f(t.total)} ج.م\n${t.credit?'آجل':'مدفوع'}\nشكراً لتعاملكم معنا`;
+function bill(i){inv=text(S.tx[i]);msg='';draw();scrollTo(0,0)}
+function copy(){$('inv').select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}msg=ok?'اتنسخت، الصقها للزبون':'حدد النص وانسخه';document.querySelector('[role=status]').textContent=msg}
+function undo(i){if(!sure('u'+i))return;const t=S.tx[i],x=S.items.find(x=>x.n===t.n);if(x&&!t.sale&&x.q<t.q){msg='مينفعش: البضاعة دي اتباع منها'}else{if(x){x.q+=t.sale?t.q:-t.q;if(t.sale)x.sold-=t.q}S.profit-=t.profit;S.tx.splice(i,1);msg='اتلغت';inv='';save()}draw()}
+function keep(){const n=$('nn').value.trim(),[b,s,min,q]=['nb','ns','nm','nq'].map(k=>+$(k).value);
+if(!n||[b,s,min,q].some(v=>!(v>=0)))msg='راجع البيانات';else if(S.items.some((x,i)=>x.n===n&&i!==edit))msg='الصنف موجود';else{const old=S.items[edit];if(old){S.tx.forEach(t=>{if(t.n===old.n)t.n=n});Object.assign(old,{n,b,s,min,q})}else S.items.push({n,b,s,min,q,sold:0});edit=-1;msg='اتحفظ';save()}draw()}
+function del(i){if(!sure('d'+i))return;S.items.splice(i,1);edit=-1;msg='اتحذف';save();draw()}
+function paid(i){const[n,v]=debts()[i],p=+$('p'+i).value;if(!(p>0&&p<=v))msg='اكتب مبلغ صحيح';else{S.pay.push({c:n,v:p,d:Date.now()});msg='اتسجل السداد';save()}draw()}
+function restore(){try{const d=JSON.parse($('bk').value);if(!Array.isArray(d.items))throw 0;S=d;fix();msg='رجعت';save()}catch(e){msg='النص ده مش نسخة صحيحة'}draw()}
+function wipe(){if(!sure('w'))return;S={items:[],profit:0};fix();msg='اتمسح';save();draw()}
+draw();
+</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
