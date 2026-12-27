@@ -57,11 +57,19 @@ const base=draw;
 draw=function(){X();base();const v=$('v');
 if(tab==='home'){const now=day(Date.now()),ex=len=>total(S.exp.filter(e=>day(e.d).slice(0,len)===now.slice(0,len)).map(e=>e.v));v.innerHTML+=`<div class="box"><div class="m">صافي المكسب بعد المصروفات</div><div class="big">${f(S.profit-total(S.exp.map(e=>e.v)))} ج.م</div><div>مصروفات النهارده: ${ex(10)}، الشهر: ${ex(7)}</div></div>`}
 if(tab==='move')$('q').insertAdjacentHTML('afterend',sel('em','اسم الموظف',S.emp)+sel('sp','المورد (للشراء)',S.sup)+'<label><input type="checkbox" id="sc" style="width:auto"> شراء آجل من المورد</label>');
-if(tab==='menu')v.innerHTML='<h1>المزيد</h1>'+[['sup','الموردين والمرتجع'],['exp','المصروفات والمرتبات'],['rep','تقرير الموظف'],['debt','ديون الزباين'],['more','النسخة الاحتياطية']].map(a=>btn(a[1],`go('${a[0]}')`)).join('');
+if(tab==='menu')v.innerHTML='<h1>المزيد</h1>'+[['sup','الموردين والمرتجع'],['exp','المصروفات والمرتبات'],['rep','التقرير اليومي'],['debt','ديون الزباين'],['more','النسخة الاحتياطية']].map(a=>btn(a[1],`go('${a[0]}')`)).join('');
 if(tab==='sup')v.innerHTML=`<h1>الموردين</h1>${inp('sn','اسم مورد جديد','','text')}${btn('ضيف المورد',"addName('sup','sn')")}<p role="status">${msg}</p><h2>مرتجع للمورد</h2>${sel('rs','المورد',S.sup)}${sel('ri','الصنف',S.items.map(x=>x.n))}${inp('rq','الكمية')}<label><input type="checkbox" id="rc" style="width:auto"> استلمت تمنه كاش</label>${btn('سجل المرتجع','ret()')}<h2>الحسابات</h2>${S.sup.map((n,i)=>{const b=bal(n);return`<div class="box"><b>${esc(n)}</b><div>${b<0?'ليك عنده':'له عندك'} ${Math.abs(b)} ج.م</div>${inp('sv'+i,'مبلغ دفعته له')}${btn('سجل الدفعة',`spaid(${i})`)}</div>`}).join('')}`;
 if(tab==='exp')v.innerHTML=`<h1>المصروفات</h1>${inp('en','اسم موظف جديد','','text')}${btn('ضيف الموظف',"addName('emp','en')")}<h2>تسجيل مبلغ</h2><select id="et" aria-label="النوع"><option>مصروف محل</option><option>مصروف موظف</option><option>مرتب موظف</option></select>${sel('ee','الموظف',S.emp)}${inp('ev','المبلغ')}${inp('eo','ملاحظة','','text')}${btn('سجل','spend()')}<p role="status">${msg}</p>${S.exp.map((e,i)=>`<div class="box">${e.t}: ${e.v} ج.م<div class="m">${day(e.d)} ${esc(e.e)} ${esc(e.o)}</div>${btn('حذف',`delExp(${i})`)}</div>`).reverse().slice(0,20).join('')}`;
-if(tab==='rep'){const s=S.tx.filter(t=>t.sale&&t.emp===rn&&day(t.d)===rd),e=S.exp.filter(e=>e.e===rn&&day(e.d)===rd),txt=`تقرير يومي: ${rn}\nالتاريخ: ${rd}\n${s.map(t=>`- ${t.n} × ${t.q} = ${t.total}${t.credit?' (آجل)':''}`).join('\n')||'مفيش مبيعات'}\nإجمالي المبيعات: ${total(s.map(t=>t.total))}\nمنها نقدي: ${total(s.filter(t=>!t.credit).map(t=>t.total))}\n${e.map(e=>`${e.t}: ${e.v}`).join('\n')}`;
-v.innerHTML=`<h1>تقرير الموظف</h1>${sel('rn','اختار الموظف',S.emp)}<input type="date" id="rd" aria-label="التاريخ" value="${rd}">${btn('اعرض','rn=$("rn").value;rd=$("rd").value;msg="";draw()')}${rn?`<textarea id="inv" rows="10" readonly>${esc(txt)}</textarea>${btn('انسخ التقرير','copy()')}`:''}<p role="status">${msg}</p>`;$('rn').value=rn}
+if(tab==='rep'){const on=x=>day(x.d)===rd,T=S.tx.filter(t=>on(t)&&(!rn||t.emp===rn)),E=S.exp.filter(e=>on(e)&&(!rn||e.e===rn)),P=rn?[]:S.spay.filter(on),sales=T.filter(t=>t.sale),buys=T.filter(t=>!t.sale&&!t.ret),rets=T.filter(t=>t.ret),sum=a=>total(a.map(t=>t.total));
+const sec=(h,a,g)=>a.length?[`\n${h}:`,...a.map(g)]:[],line=t=>`- ${t.n} × ${t.q} = ${t.total}`;
+const txt=[`تقرير يومي: ${rn||'كل العمليات'}`,`التاريخ: ${rd}`,
+...sec('المبيعات',sales,t=>line(t)+(t.credit?` (آجل ${t.c})`:'')+(t.emp&&!rn?` - ${t.emp}`:'')),
+...sec('المشتريات',buys,t=>line(t)+(t.sup?` - ${t.sup}`:'')+(t.scredit?' (آجل)':'')),
+...sec('مرتجع للموردين',rets,t=>line(t)+` - ${t.sup}`),
+...sec('دفعات للموردين',P,p=>`- ${p.n}: ${p.v}`),
+...sec('المصروفات والمرتبات',E,e=>`- ${e.t} ${e.e}: ${e.v} ${e.o||''}`),
+'',`إجمالي المبيعات: ${sum(sales)}`,`منها نقدي: ${sum(sales.filter(t=>!t.credit))}`,`مكسب المبيعات: ${total(sales.map(t=>t.profit))}`,`إجمالي المشتريات: ${sum(buys)}`,`إجمالي المصروفات: ${total(E.map(e=>e.v))}`,...(rn?[]:[`الصافي: ${total([...sales.map(t=>t.profit),...E.map(e=>-e.v)])}`])].join('\n');
+v.innerHTML=`<h1>التقرير اليومي</h1>${sel('rn','كل العمليات',S.emp)}<input type="date" id="rd" aria-label="التاريخ" value="${rd}">${btn('اعرض','showRep()')}<textarea id="inv" rows="16" readonly>${esc(txt)}</textarea>${btn('انسخ التقرير','copy()')}<p role="status">${msg}</p>`;$('rn').value=rn}
 $('n').innerHTML=[['home','الرئيسية'],['move','بيع وشراء'],['items','الأصناف'],['menu','المزيد']].map(a=>`<button aria-current="${tab===a[0]}" onclick="edit=-1;go('${a[0]}')">${a[1]}</button>`).join('')};
 const baseMove=move;
 move=function(sale){const i=$('i').value,em=$('em').value,sp=$('sp').value,sc=$('sc').checked,n=S.tx.length;
@@ -70,6 +78,7 @@ baseMove(sale);if(S.tx.length>n){const t=S.tx[n];t.emp=em;if(!sale){t.sup=sp;t.s
 $('i').value=i;$('em').value=em};
 const baseUndo=undo;
 undo=function(i){const t=S.tx[i];if(!t.ret)return baseUndo(i);if(!sure('u'+i))return;const x=S.items.find(x=>x.n===t.n);if(x)x.q+=t.q;S.tx.splice(i,1);msg='اتلغى المرتجع';save();draw()};
+function showRep(){rn=$('rn').value;rd=$('rd').value;msg='';draw()}
 function addName(k,id){const n=$(id).value.trim();if(!n||S[k].includes(n))msg='اكتب اسم جديد';else{S[k].push(n);msg='اتضاف';save()}draw()}
 function ret(){const sp=$('rs').value,x=S.items.find(x=>x.n===$('ri').value),q=+$('rq').value;
 if(!sp||!x||!(q>0&&q<=x.q))msg='اختار المورد والصنف وكمية في حدود الرصيد';else{x.q-=q;S.tx.push({d:Date.now(),n:x.n,q,sale:false,ret:true,sup:sp,scredit:!$('rc').checked,c:sp,total:q*x.b,profit:0});msg='اتسجل المرتجع';save()}draw()}
