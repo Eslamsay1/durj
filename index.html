@@ -43,7 +43,7 @@ function bill(i){inv=text(S.tx[i]);msg='';draw();scrollTo(0,0)}
 function copy(){$('inv').select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}msg=ok?'اتنسخت، الصقها للزبون':'حدد النص وانسخه';document.querySelector('[role=status]').textContent=msg}
 function undo(i){if(!sure('u'+i))return;const t=S.tx[i],x=S.items.find(x=>x.n===t.n);if(x&&!t.sale&&x.q<t.q){msg='مينفعش: البضاعة دي اتباع منها'}else{if(x){x.q+=t.sale?t.q:-t.q;if(t.sale)x.sold-=t.q}S.profit-=t.profit;S.tx.splice(i,1);msg='اتلغت';inv='';save()}draw()}
 function keep(){const n=$('nn').value.trim(),[b,s,min,q]=['nb','ns','nm','nq'].map(k=>+$(k).value);
-if(!n||[b,s,min,q].some(v=>!(v>=0)))msg='راجع البيانات';else if(S.items.some((x,i)=>x.n===n&&i!==edit))msg='الصنف موجود';else{const old=S.items[edit];if(old){S.tx.forEach(t=>{if(t.n===old.n)t.n=n});Object.assign(old,{n,b,s,min,q})}else S.items.push({n,b,s,min,q,sold:0});edit=-1;msg='اتحفظ';save()}draw()}
+if(!n||[b,s,min,q].some(v=>!(v>=0)))msg='راجع البيانات';else if(S.items.some((x,i)=>x.n===n&&i!==edit))msg='الصنف موجود';else{const old=S.items[edit];if(old){Object.assign(old,{n,b,s,min,q})}else S.items.push({n,b,s,min,q,sold:0});edit=-1;msg='اتحفظ';save()}draw()}
 function del(i){if(!sure('d'+i))return;S.items.splice(i,1);edit=-1;msg='اتحذف';save();draw()}
 function paid(i){const[n,v]=debts()[i],p=+$('p'+i).value;if(!(p>0&&p<=v))msg='اكتب مبلغ صحيح';else{S.pay.push({c:n,v:p,d:Date.now()});msg='اتسجل السداد';save()}draw()}
 function restore(){try{const d=JSON.parse($('bk').value);if(!Array.isArray(d.items))throw 0;S=d;fix();msg='رجعت';save()}catch(e){msg='النص ده مش نسخة صحيحة'}draw()}
@@ -78,7 +78,7 @@ if(!sale&&sc&&!sp){msg='اختار المورد للشراء الآجل';draw();
 baseMove(sale);if(S.tx.length>n){const t=S.tx[n];t.emp=em;if(!sale){t.sup=sp;t.scredit=sc}save()}
 $('i').value=i;$('em').value=em};
 const baseUndo=undo;
-undo=function(i){const t=S.tx[i];if(!t.ret)return baseUndo(i);if(!sure('u'+i))return;const x=S.items.find(x=>x.n===t.n);if(x)x.q+=t.q;S.tx.splice(i,1);msg='اتلغى المرتجع';save();draw()};
+undo=function(i){const t=S.tx[i];if(!t.ret)return baseUndo(i);if(!sure('u'+i))return;const x=findItemByName(t.n);if(x)x.q+=t.q;S.tx.splice(i,1);msg='اتلغى المرتجع';save();draw()};
 function showRep(){rn=$('rn').value;rd=$('rd').value;msg='';draw()}
 function addEmp(){const n=$('en').value.trim(),v=+$('es').value;if(!n||S.emp.includes(n))msg='اكتب اسم جديد';else if(!(v>0))msg='اكتب المرتب الشهري';else{S.emp.push(n);S.sal[n]=v;msg='اتضاف';save()}draw()}
 function setSal(i){const v=+$('ms'+i).value;if(!(v>0))msg='اكتب المرتب';else{S.sal[S.emp[i]]=v;msg='اتحفظ المرتب';save()}draw()}
@@ -118,7 +118,7 @@ function pickBk(el){const file=el.files[0];if(!file)return;const r=new FileReade
 let ac;
 function beep(low){if(S.mute)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();(low?[[659,0],[523,.3]]:[[1047,0],[1319,.1],[1568,.2]]).forEach(([hz,d])=>[[1,.22],[2,.05]].forEach(([m,vol])=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+d;o.type='sine';o.frequency.value=hz*m;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(vol,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+.7);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.75)}))}catch(e){}}
 const sndMove=move;
-move=function(sale){const n=S.tx.length;sndMove(sale);const t=S.tx[n];if(sale&&t){const x=S.items.find(x=>x.n===t.n);beep(x&&x.q<=x.min)}};
+move=function(sale){const n=S.tx.length;sndMove(sale);const t=S.tx[n];if(sale&&t){const x=findItemByName(t.n);beep(x&&x.q<=x.min)}};
 const sndDraw=draw;
 draw=function(){sndDraw();if(!locked()&&tab==='menu')$('v').innerHTML+=btn(S.mute?'شغل صوت التنبيه':'اقفل صوت التنبيه','toggleSound()')};
 function toggleSound(){S.mute=!S.mute;save();draw();beep()}
@@ -149,7 +149,7 @@ const cMove=move;
 move=function(sale){if(sale)return cMove(true);const x=S.items[$('i').value],q=+$('q').value,raw=String($('pc').value).trim(),n=S.tx.length;
 if(!x||!(q>0))return cMove(false);const cost=raw===''?x.b:+raw;if(!(cost>=0)){say('سعر الشراء غلط');return}
 const oq=x.q,ob=x.b;x.b=cost;cMove(false);x.b=ob;if(S.tx.length>n){x.q=oq;avg(x,q,q*cost);x.q=oq+q;save();draw()}};
-undo=function(i){X2();const t=S.tx[i];if(!sure('u'+i))return;const x=S.items.find(x=>x.n===t.n);
+undo=function(i){X2();const t=S.tx[i];if(!sure('u'+i))return;const x=findItemByName(t.n);
 if(!x)msg='مينفعش: الصنف اتحذف';
 else if(!t.sale&&!t.ret&&(x.q<t.q||S.tx.slice(i+1).some(a=>a.n===t.n&&(a.sale||a.ret))))msg='مينفعش: حصل بيع أو مرتجع للصنف بعد الشرا ده. ألغيهم الأول';
 else{if(t.sale){avg(x,t.q,t.total-t.profit);x.q+=t.q;x.sold-=t.q;S.profit-=t.profit}else if(t.ret){avg(x,t.q,t.total);x.q+=t.q}else{avg(x,-t.q,-t.total);x.q-=t.q}
@@ -159,8 +159,9 @@ const adj=(n,from,to,why,bf,bt)=>S.adj.push({d:Date.now(),n,from,to,why,bf,bt});
 const cKeep=keep;
 keep=function(){X2();const old=S.items[edit]&&{...S.items[edit]},why=String($('why').value).trim(),n=$('nn').value.trim(),q=+$('nq').value,b=+$('nb').value,len=S.items.length;
 if(old&&(q!==old.q||b!==old.b)&&!why){say('اكتب سبب تغيير الرصيد أو سعر الشراء');return}
+if(S.items.some((item,i)=>i!==edit&&(item.n===n||(item.aliases||[]).includes(n)))){msg='اسم الصنف مستخدم حالياً أو محفوظ في سجل صنف آخر';draw();return}
 const idx=edit;cKeep();if(msg!=='اتحفظ')return;
-if(old){if(q!==old.q||b!==old.b)adj(n,old.q,S.items[idx].q,why,old.b,b)}else if(S.items.length>len)adj(n,0,q,'رصيد أول المدة',b,b);save()};
+if(old){if(old.n!==n){const item=S.items[idx];item.aliases=[...new Set([...(item.aliases||[]),old.n])]}if(q!==old.q||b!==old.b)adj(n,old.q,S.items[idx].q,why,old.b,b)}else if(S.items.length>len)adj(n,0,q,'رصيد أول المدة',b,b);save()};
 const cDel=del;
 del=function(i){X2();const x=S.items[i],len=S.items.length;cDel(i);if(S.items.length<len){adj(x.n,x.q,0,'حذف الصنف',x.b,x.b);save()}};
 const cBad=badData;
@@ -188,15 +189,15 @@ cart=[];msg='اتحفظت الفاتورة رقم '+no;inv=invText(String(no));s
 const back=(t,x)=>{avg(x,t.q,t.total-t.profit);x.q+=t.q;x.sold-=t.q;S.profit=r4(S.profit-t.profit)};
 function cancelInv(k){const L=lines(k).map(a=>a[0]),ids=L.map(t=>t.id);if(!L.length)return;const no=L[0].no||0;
 if((no&&S.pay.some(p=>p.no===no))||S.tx.some(t=>t.cr&&ids.includes(t.ref)&&!L.includes(t)))return say('مينفعش: الفاتورة عليها دفعات أو مرتجع. ألغيهم الأول');
-for(const t of L){const x=S.items.find(x=>x.n===t.n);if(!x||x.q+t.q<0)return say('مينفعش: الصنف اتحذف أو رصيده مش كفاية')}
+for(const t of L){const x=findItemByName(t.n);if(!x||x.q+t.q<0)return say('مينفعش: الصنف اتحذف أو رصيده مش كفاية')}
 if(!sure('inv'+k))return;const refunds=S.pay.filter(p=>L.some(t=>t.cr&&p.rid===t.id));
 L.forEach(t=>{back(t,S.items.find(x=>x.n===t.n));S.void.push({k:'tx',at:Date.now(),r:t});S.tx.splice(S.tx.indexOf(t),1)});
 refunds.forEach(p=>{S.void.push({k:'pay',at:Date.now(),r:p});S.pay.splice(S.pay.indexOf(p),1)});inv='';msg='اتلغت واتحفظت في السجل';save();draw()}
 function giveBack(i){const t=S.tx[i],x=S.items.find(x=>x.n===t.n),q=+$('r'+i).value;t.id=t.id||'L'+t.d+'-'+i;
 const done=-total(S.tx.filter(a=>a.cr&&a.ref===t.id).map(a=>a.q));if(!x)return say('الصنف اتحذف');if(!(q>0&&q<=t.q-done))return say('الكمية لازم تكون لحد '+(t.q-done));
-const no=t.no||0,value=r4(t.total/t.q*q),profit=r4(t.profit/t.q*q),id='R'+Date.now()+'-'+S.tx.length,rest=t.credit?Math.max(0,owed(t.c,no)):0;
+const no=t.no||0,value=r4(t.total/t.q*q),profit=r4(t.profit/t.q*q),id='R'+Date.now()+'-'+S.tx.length,rest=t.credit?Math.max(0,owed(t.c,no)):0,costBefore=x.b;
 avg(x,q,value-profit);x.q+=q;x.sold-=q;S.profit=r4(S.profit-profit);
-S.tx.push({d:Date.now(),no:t.no,id,ref:t.id,cr:true,n:t.n,q:-q,sale:true,c:t.c,credit:t.credit,m:t.m,emp:t.emp,total:-value,profit:-profit});
+S.tx.push({d:Date.now(),no:t.no,id,ref:t.id,cr:true,n:t.n,q:-q,sale:true,c:t.c,credit:t.credit,m:t.m,emp:t.emp,total:-value,profit:-profit,costBefore});
 let cash=value;if(t.credit){cash=r4(Math.max(0,value-rest));if(cash)S.pay.push({c:t.c,no:t.no,v:-cash,d:Date.now(),m:'كاش',rid:id})}
 msg=cash?`اتسجل المرتجع. رجّع للزبون ${cash} ج.م`:'اتسجل المرتجع واتخصم من دينه';save();draw()}
 function payInv(c,no,k){const v=+$('p'+k).value,max=owed(c,no);if(!(v>0&&v<=max))return say('اكتب مبلغ لحد '+max);S.pay.push({c,no:no||undefined,v,d:Date.now(),m:$('m'+k).value});msg='اتسجل السداد';save();draw()}
@@ -210,7 +211,7 @@ spaid=function(i){const m=$('sm').value,n=S.spay.length;oldSpaid(i);if(S.spay.le
 let retKey='';
 function openRet(k){retKey=k;go('ret')}
 function showInv(k){inv=invText(k);msg='';draw();scrollTo(0,0)}
-const history=()=>{const seen=[];return S.tx.map((t,i)=>[t,i]).reverse().filter(([t,i])=>{const k=t.sale?key(t,i):'B'+i;if(seen.includes(k))return false;seen.push(k);return true}).slice(0,15).map(([t,i])=>{if(!t.sale)return`<div class="box">${t.ret?'مرتجع مورد':'شراء'} ${t.q} × ${esc(t.n)} = ${f(t.total)}<div class="m">${day(t.d)} ${esc(t.sup)}</div>${locked()?'':btn('إلغاء العملية',`undo(${i})`)}</div>`;const k=key(t,i),L=lines(k).map(a=>a[0]);return`<div class="box"><b>${t.no?'فاتورة '+t.no:'بيع'}</b>${L.map(x=>`<div>${x.cr?'مرتجع ':''}${esc(x.n)} × ${Math.abs(x.q)} = ${f(x.total)}</div>`).join('')}<div class="m">${day(t.d)} ${esc(t.c)} ${t.credit?'آجل':esc(t.m||'')}</div>${btn('عرض الفاتورة',`showInv('${k}')`)}${locked()?'':btn('مرتجع زبون',`openRet('${k}')`)+btn('إلغاء الفاتورة',`cancelInv('${k}')`)}</div>`}).join('')};
+const history=()=>{const seen=[];return S.tx.map((t,i)=>[t,i]).reverse().filter(([t,i])=>{const k=t.sale?key(t,i):'B'+i;if(seen.includes(k))return false;seen.push(k);return true}).slice(0,15).map(([t,i])=>{if(!t.sale)return`<div class="box">${t.ret?'مرتجع مورد':'شراء'} ${t.q} × ${esc(t.n)} = ${f(t.total)}<div class="m">${day(t.d)} ${esc(t.sup)}</div>${locked()?'':btn('إلغاء العملية',`undo(${i})`)}</div>`;const k=key(t,i),L=lines(k).map(a=>a[0]);return`<div class="box"><b>${t.no?'فاتورة '+t.no:'بيع'}</b>${L.map(x=>`<div>${x.cr?'مرتجع ':''}${esc(x.n)} × ${Math.abs(x.q)} = ${f(x.total)}</div>`).join('')}${locked()?'':L.filter(x=>x.cr).map(x=>btn('إلغاء المرتجع',`cancelReturn('${x.id}')`)).join('')}<div class="m">${day(t.d)} ${esc(t.c)} ${t.credit?'آجل':esc(t.m||'')}</div>${btn('عرض الفاتورة',`showInv('${k}')`)}${locked()?'':btn('مرتجع زبون',`openRet('${k}')`)+btn('إلغاء الفاتورة',`cancelInv('${k}')`)}</div>`}).join('')};
 const iDraw=draw;
 draw=function(){iDraw();const v=$('v'),note=`<p role="status">${msg}</p>`;
 if(tab==='move'){v.innerHTML=`<h1>${locked()?'البيع':'بيع وشراء'}</h1><select id="i" aria-label="الصنف">${S.items.map((x,i)=>`<option value="${i}">${esc(x.n)} (${x.q})</option>`).join('')}</select>${inp('q','الكمية')}${btn('أضف للفاتورة','addLine()')}${cart.map((l,i)=>`<div class="box">${esc(l.n)} × ${l.q} = ${f(l.q*l.p)}${btn('شيل',`dropLine(${i})`)}</div>`).join('')}<div class="box"><b>إجمالي الفاتورة: ${total(cart.map(l=>l.q*l.p))} ج.م</b></div>${inp('c','اسم الزبون','','text')}<select id="pm" aria-label="طريقة الدفع">${opts([...PM,'آجل'])}</select>${sel('em','اسم الموظف',S.emp)}${btn('احفظ الفاتورة','saveInv()')}${note}${inv?`<textarea id="inv" rows="9" readonly>${esc(inv)}</textarea>${btn('انسخ الفاتورة','copy()')}`:''}<input type="checkbox" id="cr" hidden>${locked()?'<input type="hidden" id="sp"><input type="hidden" id="sc">':`<h2>شراء</h2><p class="m">اختار الصنف والكمية فوق</p>${inp('pc','سعر شراء الوحدة')}${sel('sp','المورد',S.sup)}<label><input type="checkbox" id="sc" style="width:auto"> شراء آجل من المورد</label>${btn('سجل شراء','move(false)')}`}<h2>آخر العمليات</h2>${history()}`}
@@ -221,5 +222,55 @@ v.innerHTML=`<h1>ديون الزباين</h1>${note}${list.map(([c,no,left])=>{k
 if(tab==='sup')v.innerHTML=`<select id="sm" aria-label="طريقة دفع المورد">${opts(PM)}</select>`+v.innerHTML;
 if(tab==='menu')v.innerHTML=btn('كشف حساب',"view='';go('stm')")+v.innerHTML;
 if(tab==='stm')v.innerHTML=`<h1>كشف حساب</h1>${sel('sc2','زبون',names())}${btn('كشف الزبون','showStm(false)')}${sel('ss','مورد',S.sup)}${btn('كشف المورد','showStm(true)')}${view?`<textarea id="inv" rows="14" readonly>${esc(view)}</textarea>${btn('انسخ','copy()')}`:''}${note}`};
+
+// Safety fixes: keep historical transactions immutable and prevent deleting
+// items that are referenced by transaction history.
+const findItemByName = n => S.items.find(x=>x.n===n||(x.aliases||[]).includes(n));
+const deleteItemOriginal = del;
+del = function(i){
+  const x=S.items[i];
+  if(!x)return;
+  if(S.tx.some(t=>findItemByName(t.n)===x)){
+    msg='مينفعش تحذف الصنف لأن له فواتير أو حركات سابقة. احتفظ به في السجل ولا تغيّر بياناته التاريخية.';
+    draw();return;
+  }
+  deleteItemOriginal(i);
+};
+
+// Reverse a customer return only when no later movement for the same item
+// would make restoring its previous weighted-average cost ambiguous.
+function cancelReturn(id){
+  X2();
+  const i=S.tx.findIndex(t=>t.cr&&t.id===id);
+  if(i<0)return say('المرتجع مش موجود');
+  const t=S.tx[i],x=S.items.find(a=>a.n===t.n),qty=Math.abs(t.q);
+  if(!x)return say('مينفعش: الصنف اتحذف');
+  if(S.tx.slice(i+1).some(a=>findItemByName(a.n)===x)||S.adj.some(a=>a.n===t.n&&a.d>t.d))
+    return say('مينفعش إلغاء المرتجع بعد حركات أحدث للصنف. راجع الحركات الأحدث أولاً.');
+  if(x.q<qty)return say('الرصيد الحالي لا يسمح بإلغاء المرتجع');
+  if(!sure('return'+id))return;
+  const unitCost=(t.total-t.profit)/t.q;
+  if(!(unitCost>=0)||!isFinite(unitCost))return say('تكلفة المرتجع غير سليمة، لم يتم التغيير');
+  const oldQty=x.q;
+  const newQty=oldQty-qty;
+  if(newQty>0){
+    const newValue=x.q*x.b-qty*unitCost;
+    if(newValue<-.0001)return say('تعذر عكس تكلفة المرتجع بأمان');
+    x.b=r4(Math.max(0,newValue/newQty));
+  }
+  x.q=newQty;
+  x.sold=(x.sold||0)+qty;
+  S.profit=r4(S.profit-t.profit);
+  const refunds=S.pay.filter(p=>p.rid===id);
+  refunds.forEach(p=>{
+    S.void.push({k:'pay',at:Date.now(),r:p});
+    S.pay.splice(S.pay.indexOf(p),1);
+  });
+  S.void.push({k:'tx',at:Date.now(),r:t});
+  S.tx.splice(i,1);
+  msg='اتلغى المرتجع وتم عكس الكمية والربح وأي رد نقدي مرتبط به';
+  save();draw();
+}
+
 draw();
 </script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
