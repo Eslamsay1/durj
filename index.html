@@ -142,5 +142,35 @@ const oldWipe=wipe;
 wipe=function(){if(ask==='w'&&!keepOld()){draw();return}oldWipe()};
 const gDraw=draw;
 draw=function(){gDraw();let has=false;try{has=!!localStorage.getItem(BK)}catch(e){}if(has&&!locked()&&tab==='more')$('v').innerHTML+=btn('رجّع البيانات اللي قبل آخر استرجاع أو مسح','undoRestore()')};
+const X2=()=>{S.void=S.void||[];S.adj=S.adj||[]};
+const r4=v=>Math.round(v*1e4)/1e4,say=m=>{msg=m;document.querySelector('[role=status]').textContent=m};
+const avg=(x,q,value)=>{const n=x.q+q,v=x.q*x.b+value;if(n>0&&v>=0)x.b=r4(v/n)};
+const cMove=move;
+move=function(sale){if(sale)return cMove(true);const x=S.items[$('i').value],q=+$('q').value,raw=String($('pc').value).trim(),n=S.tx.length;
+if(!x||!(q>0))return cMove(false);const cost=raw===''?x.b:+raw;if(!(cost>=0)){say('سعر الشراء غلط');return}
+const oq=x.q,ob=x.b;x.b=cost;cMove(false);x.b=ob;if(S.tx.length>n){x.q=oq;avg(x,q,q*cost);x.q=oq+q;save();draw()}};
+undo=function(i){X2();const t=S.tx[i];if(!sure('u'+i))return;const x=S.items.find(x=>x.n===t.n);
+if(!x)msg='مينفعش: الصنف اتحذف';
+else if(!t.sale&&!t.ret&&(x.q<t.q||S.tx.slice(i+1).some(a=>a.n===t.n&&(a.sale||a.ret))))msg='مينفعش: حصل بيع أو مرتجع للصنف بعد الشرا ده. ألغيهم الأول';
+else{if(t.sale){avg(x,t.q,t.total-t.profit);x.q+=t.q;x.sold-=t.q;S.profit-=t.profit}else if(t.ret){avg(x,t.q,t.total);x.q+=t.q}else{avg(x,-t.q,-t.total);x.q-=t.q}
+S.void.push({k:'tx',at:Date.now(),r:t});S.tx.splice(i,1);inv='';msg='اتلغت واتحفظت في السجل';save()}draw()};
+delExp=function(i){X2();if(!sure('e'+i))return;S.void.push({k:'exp',at:Date.now(),r:S.exp[i]});S.exp.splice(i,1);msg='اتلغى واتحفظ في السجل';save();draw()};
+const adj=(n,from,to,why,bf,bt)=>S.adj.push({d:Date.now(),n,from,to,why,bf,bt});
+const cKeep=keep;
+keep=function(){X2();const old=S.items[edit]&&{...S.items[edit]},why=String($('why').value).trim(),n=$('nn').value.trim(),q=+$('nq').value,b=+$('nb').value,len=S.items.length;
+if(old&&(q!==old.q||b!==old.b)&&!why){say('اكتب سبب تغيير الرصيد أو سعر الشراء');return}
+const idx=edit;cKeep();if(msg!=='اتحفظ')return;
+if(old){if(q!==old.q||b!==old.b)adj(n,old.q,S.items[idx].q,why,old.b,b)}else if(S.items.length>len)adj(n,0,q,'رصيد أول المدة',b,b);save()};
+const cDel=del;
+del=function(i){X2();const x=S.items[i],len=S.items.length;cDel(i);if(S.items.length<len){adj(x.n,x.q,0,'حذف الصنف',x.b,x.b);save()}};
+const cBad=badData;
+badData=d=>cBad(d)||(['void','adj'].some(k=>d[k]!==undefined&&!(Array.isArray(d[k])&&d[k].every(a=>a&&typeof a==='object')))?'سجل الحركات تالف':'');
+const logRows=()=>{const kind=t=>t.sale?'بيع':t.ret?'مرتجع مورد':'شراء';return[...S.tx.map(t=>[t.d,`${kind(t)}: ${t.n} × ${t.q} = ${f(t.total)}`]),...S.adj.map(a=>[a.d,`تسوية: ${a.n} من ${a.from} إلى ${a.to} (${a.why})${a.bf!==a.bt?` سعر الشراء ${a.bf} ← ${a.bt}`:''}`]),...S.void.map(v=>[v.at,v.k==='exp'?`إلغاء ${v.r.t}: ${v.r.v}`:`إلغاء ${kind(v.r)}: ${v.r.n} × ${v.r.q} = ${f(v.r.total)}`])].sort((a,b)=>b[0]-a[0])};
+const cDraw=draw;
+draw=function(){X2();cDraw();if(locked())return;const v=$('v');
+if(tab==='move')$('q').insertAdjacentHTML('afterend',inp('pc','سعر شراء الوحدة (للشراء بس)'));
+if(tab==='items')$('nq').insertAdjacentHTML('afterend',inp('why','سبب تغيير الرصيد أو السعر','','text'));
+if(tab==='menu')v.innerHTML=btn('سجل الحركات',"go('log')")+v.innerHTML;
+if(tab==='log')v.innerHTML='<h1>سجل الحركات</h1>'+logRows().slice(0,100).map(([d,t])=>`<div class="box">${esc(t)}<div class="m">${day(d)}</div></div>`).join('')};
 draw();
 </script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
