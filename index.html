@@ -89,5 +89,31 @@ if(!sp||!x||!(q>0&&q<=x.q))msg='اختار المورد والصنف وكمية 
 function spaid(i){const v=+$('sv'+i).value;if(!(v>0))msg='اكتب المبلغ';else{S.spay.push({n:S.sup[i],v,d:Date.now()});msg='اتسجلت الدفعة';save()}draw()}
 function spend(){const t=$('et').value,e=$('ee').value,v=+$('ev').value;if(!(v>0))msg='اكتب المبلغ';else if(t!=='مصروف محل'&&!e)msg='اختار الموظف';else{S.exp.push({d:Date.now(),t,e,v,o:$('eo').value.trim()});msg='اتسجل';save()}draw()}
 function delExp(i){if(!sure('e'+i))return;S.exp.splice(i,1);msg='اتحذف';save();draw()}
+let boss=false;
+const locked=()=>!!S.pin&&!boss;
+const ownerDraw=draw;
+draw=function(){X();
+if(!locked()){ownerDraw();if(tab==='menu')$('v').innerHTML+=`<h2>صلاحيات الموظف</h2><div class="box">${S.pin?'القفل شغال':'اعمل رقم سري عشان تقفل التعديل على الموظف'}${inp('pn','رقم سري جديد (4 أرقام أو أكتر)','','password')}${btn('احفظ الرقم','setPin()')}${S.pin?btn('سلم الموبايل للموظف','lockNow()'):''}<p role="status">${msg}</p></div>`;return}
+if(!['move','exp','rep','login'].includes(tab))tab='move';
+const v=$('v'),now=day(Date.now()),note=`<p role="status">${msg}</p>`;
+if(tab==='move')v.innerHTML=`<h1>البيع</h1><select id="i" aria-label="الصنف">${S.items.map((x,i)=>`<option value="${i}">${esc(x.n)} (${x.q})</option>`).join('')}</select>${inp('q','الكمية')}${sel('em','اسم الموظف',S.emp)}${inp('c','اسم الزبون','','text')}<label><input type="checkbox" id="cr" style="width:auto"> بيع آجل</label><input type="hidden" id="sp"><input type="hidden" id="sc">${btn('سجل بيع','move(true)')}${note}${inv?`<textarea id="inv" rows="7" readonly>${esc(inv)}</textarea>${btn('انسخ الفاتورة','copy()')}`:''}`;
+if(tab==='exp')v.innerHTML=`<h1>المصروفات</h1><select id="et" aria-label="النوع"><option>مصروف محل</option><option>مصروف موظف</option></select>${sel('ee','الموظف',S.emp)}${inp('ev','المبلغ')}${inp('eo','ملاحظة','','text')}${btn('سجل','spend()')}${note}`;
+if(tab==='rep'){const s=S.tx.filter(t=>t.sale&&day(t.d)===now&&(!rn||t.emp===rn)),e=S.exp.filter(e=>day(e.d)===now&&e.t!=='مرتب موظف'&&(!rn||e.e===rn)),txt=[`تقرير النهارده: ${rn||'كل الموظفين'}`,now,...s.map(t=>`- ${t.n} × ${t.q} = ${t.total}${t.credit?' (آجل)':''}`),`إجمالي المبيعات: ${total(s.map(t=>t.total))}`,...e.map(e=>`- ${e.t} ${e.e}: ${e.v}`),`إجمالي المصروفات: ${total(e.map(e=>e.v))}`].join('\n');
+v.innerHTML=`<h1>التقرير</h1>${sel('rn','كل الموظفين',S.emp)}${btn('اعرض','empReport()')}<textarea id="inv" rows="12" readonly>${esc(txt)}</textarea>${btn('انسخ التقرير','copy()')}${note}`;$('rn').value=rn}
+if(tab==='login')v.innerHTML=`<h1>دخول صاحب المحل</h1>${inp('pw','الرقم السري','','password')}${btn('دخول','login()')}${note}`;
+$('n').innerHTML=[['move','بيع'],['exp','مصروفات'],['rep','التقرير'],['login','المالك']].map(a=>`<button aria-current="${tab===a[0]}" onclick="go('${a[0]}')">${a[1]}</button>`).join('')};
+function setPin(){const p=$('pn').value.trim();if(p.length<4)msg='الرقم لازم 4 أو أكتر';else{S.pin=p;boss=true;msg='اتحفظ';save()}draw()}
+function lockNow(){boss=false;rn='';go('move')}
+function login(){if($('pw').value===S.pin){boss=true;go('home')}else{msg='الرقم غلط';draw()}}
+function empReport(){rn=$('rn').value;msg='';draw()}
+const bkDraw=draw;
+draw=function(){bkDraw();if(locked())return;const v=$('v'),old=Date.now()-(S.lastBk||0)>864e5;
+if(tab==='home'&&old&&S.tx.length)v.innerHTML=`<div class="box low"><b>⚠️ ${S.lastBk?'عدى أكتر من يوم على آخر نسخة':'لسه ماعملتش نسخة احتياطية'}</b>${btn('اعمل نسخة دلوقتي',"go('more')")}</div>`+v.innerHTML;
+if(tab==='more')v.innerHTML=`<div class="box"><div class="m">آخر نسخة: ${S.lastBk?day(S.lastBk):'مفيش'}</div>${btn('ابعت النسخة (واتساب)','shareBk()')}${btn('احفظ النسخة على الموبايل','saveBk()')}<label>استرجع من ملف<input type="file" id="fl" accept=".txt,.json,text/plain" onchange="pickBk(this)"></label></div>`+v.innerHTML};
+const bkFile=()=>new File([JSON.stringify({...S,lastBk:Date.now()})],`durj-backup-${day(Date.now())}.txt`,{type:'text/plain'});
+const bkDone=m=>{S.lastBk=Date.now();msg=m;save();draw()};
+function saveBk(){const a=document.createElement('a');a.href=URL.createObjectURL(bkFile());a.download=bkFile().name;a.click();bkDone('النسخة نزلت في التنزيلات. ابعتها لنفسك عشان تفضل برّه الموبايل')}
+async function shareBk(){const d={files:[bkFile()]};if(!navigator.canShare||!navigator.canShare(d)){msg='المشاركة مش متاحة هنا، استخدم "احفظ النسخة"';draw();return}try{await navigator.share(d);bkDone('اتبعتت')}catch(e){}}
+function pickBk(el){const file=el.files[0];if(!file)return;const r=new FileReader();r.onload=()=>{$('bk').value=r.result;msg='الملف اتقرا. دوس "استرجع النسخة" تحت عشان يتطبق';document.querySelector('[role=status]').textContent=msg};r.readAsText(file)}
 draw();
 </script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
