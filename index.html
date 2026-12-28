@@ -15,6 +15,7 @@ button{background:var(--a);color:var(--bg);font-weight:700;border:0}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:var(--c);border-top:1px solid var(--l)}
 nav button{margin:0;background:none;color:var(--m)}nav button[aria-current=true]{background:var(--a);color:var(--bg)}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}.tiles .tile{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0;padding:14px 4px;background:var(--c);color:var(--t);border:1px solid var(--l);font-size:.9rem}.tile svg{width:32px;height:32px;color:var(--a)}
+.back{width:auto;padding:6px 18px;background:var(--c);color:var(--t);border:1px solid var(--l);margin-bottom:10px}
 </style><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f766e"></head><body><main id="v"></main><nav id="n"></nav><script>
 const K='makhzany';
 let S={items:[{n:'شاشة سامسونج A12',b:450,s:600,min:3,q:2,sold:3},{n:'بطارية آيفون 11',b:300,s:450,min:4,q:5,sold:1},{n:'اسكرينة حماية',b:10,s:30,min:25,q:20,sold:30}],profit:1200};
@@ -324,5 +325,12 @@ if(tab==='buy')v.innerHTML=`<h1>المشتريات</h1><input id="find" type="se
 if(tab==='cash'){const c=cashRows();v.innerHTML=`<h1>الخزنة</h1><div class="box"><div class="m">إجمالي الفلوس (محسوب من العمليات)</div><div class="big">${total(Object.values(c))} ج.م</div></div>${Object.entries(c).map(([m,n])=>`<div class="box"><b>${esc(m)}</b><div>${n} ج.م</div></div>`).join('')}${inp('op','رصيد أول المدة (كاش)',S.open??'')}${btn('احفظ الرصيد','setOpen()')}<p role="status">${msg}</p><p class="m">المشتريات النقدية والمصروفات محسوبة من الكاش.</p>`}
 if(tab==='menu')v.innerHTML=v.innerHTML.replace(/<button onclick="[^"]*go\('(sup|exp|rep|debt|log|stm|count|pl)'\)"[^>]*>[^<]*<\/button>/g,'').replace('<h1>المزيد</h1>','<h1>الإعدادات</h1>');
 $('n').innerHTML=$('n').innerHTML.replace('>المزيد<','>الإعدادات<').replace('>بيع وشراء<','>بيع<')};
+let trail=[],lastTab=tab,backing=false,armed=false;
+const backDraw=draw;
+draw=function(){if(tab!==lastTab){if(!backing)trail.push(lastTab);lastTab=tab}backing=false;if(tab==='home')trail=[];backDraw();if(locked()||tab==='home')return;
+$('v').innerHTML='<button class="back" onclick="goBack()">→ رجوع</button>'+$('v').innerHTML;
+if(!armed&&typeof window!=='undefined'&&window.history){window.history.pushState(null,'');armed=true}};
+function goBack(){backing=true;tab=trail.pop()||'home';msg='';ask='';inv='';edit=-1;draw();scrollTo(0,0)}
+if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('popstate',()=>{armed=false;if(!locked()&&tab!=='home')goBack()});
 draw();
 </script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
