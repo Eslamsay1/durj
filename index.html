@@ -413,5 +413,7 @@ if(pend&&pend===text)popup('استرجاع النسخة؟',msg.split('. دوس')
 const popCount=applyCount;
 applyCount=function(){cntPend='';popCount();
 if(cntPend)popup('تطبيق الجرد؟',msg.split('. دوس')[0],()=>{popCount();popup('✅ تم',msg)},'نعم، طبّق'),say('');else popup('⚠️ تنبيه',msg)};
+const inBox=fn=>function(...a){msg='';fn(...a);if(String(msg).startsWith('مينفعش')){popup('⚠️ تنبيه',msg);say('')}};
+del=inBox(del);undo=inBox(undo);cancelInv=inBox(cancelInv);cancelReturn=inBox(cancelReturn);
 draw();
 </script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
