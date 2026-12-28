@@ -276,7 +276,7 @@ function cancelReturn(id){
 }
 
 const norm=t=>String(t).toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[\u064B-\u0652]/g,'').trim();
-function findItem(){const k=norm($('find').value);$('i').innerHTML=S.items.map((x,i)=>norm(x.n).includes(k)?`<option value="${i}">${esc(x.n)} (${x.q})</option>`:'').join('')||'<option value="">مفيش صنف بالاسم ده</option>'}
+function findItem(){const k=norm($('find').value);$('i').innerHTML=S.items.map((x,i)=>norm(x.n).includes(k)||(k&&x.code===k)?`<option value="${i}">${esc(x.n)} (${x.q})</option>`:'').join('')||'<option value="">مفيش صنف بالاسم ده</option>'}
 const shopHead=()=>S.showShop?[S.shop,S.phone?'تليفون المحل: '+S.phone:''].filter(Boolean):[];
 function saveShop(){S.shop=$('sn0').value.trim();S.phone=$('sp0').value.trim();S.showShop=$('so').checked;msg='اتحفظت بيانات المحل';save();draw()}
 const shopDraw=draw;
@@ -332,5 +332,23 @@ $('v').innerHTML='<button class="back" onclick="goBack()">→ رجوع</button>'
 if(!armed&&typeof window!=='undefined'&&window.history){window.history.pushState(null,'');armed=true}};
 function goBack(){backing=true;tab=trail.pop()||'home';msg='';ask='';inv='';edit=-1;draw();scrollTo(0,0)}
 if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('popstate',()=>{armed=false;if(!locked()&&tab!=='home')goBack()});
+let stream=null;
+function stopScan(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;const o=document.getElementById('cam');if(o&&o.remove)o.remove()}
+async function scan(target){if(!('BarcodeDetector' in window)||!navigator.mediaDevices)return say('المتصفح ده مش بيدعم قراءة الباركود. اكتب الرقم بإيدك');stopScan();
+try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){return say('الكاميرا مش متاحة. اسمح للتطبيق باستخدامها')}
+const o=document.createElement('div');o.id='cam';o.style.cssText='position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column;justify-content:center;padding:16px';
+o.innerHTML='<video playsinline muted style="width:100%;border-radius:14px"></video><p style="color:#fff;text-align:center">وجّه الكاميرا على الباركود</p><button onclick="stopScan()">إلغاء</button>';
+document.body.appendChild(o);const v=o.querySelector('video'),det=new BarcodeDetector(),my=stream;v.srcObject=stream;await v.play().catch(()=>{});
+while(stream===my){try{const r=await det.detect(v);if(r.length&&stream===my){stopScan();gotCode(r[0].rawValue,target);return}}catch(e){}await new Promise(k=>setTimeout(k,250))}}
+function gotCode(code,target){if(target==='item'){$('bar').value=code;return say('اتقرا الباركود. دوس احفظ الصنف')}
+const i=S.items.findIndex(x=>x.code===code);if(i<0)return say('مفيش صنف بالباركود ده: '+code+'. ضيفه من المخزون');$('find').value='';findItem();$('i').value=i;if(!$('q').value)$('q').value=1;say('اتقرا: '+S.items[i].n)}
+const scKeep=keep;
+keep=function(){const code=String($('bar').value||'').trim(),name=$('nn').value.trim(),own=S.items[edit];
+if(code&&S.items.some(x=>x!==own&&x.code===code))return say('الباركود ده متسجل لصنف تاني');scKeep();
+if(msg==='اتحفظ'){const x=S.items.find(x=>x.n===name);if(x){x.code=code;save()}}};
+const scDraw=draw;
+draw=function(){stopScan();scDraw();
+if(tab==='items'&&!locked())$('nq').insertAdjacentHTML('afterend',inp('bar','الباركود (اختياري)',(S.items[edit]||{}).code||'','text')+btn('امسح باركود الصنف',"scan('item')"));
+if(tab==='move'||tab==='buy')$('i').insertAdjacentHTML('beforebegin',btn('امسح باركود',"scan('sell')"))};
 draw();
 </script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
