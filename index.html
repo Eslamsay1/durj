@@ -370,5 +370,15 @@ draw=function(){rpDraw();if(locked())return;const v=$('v'),note=`<p role="status
 if(tab==='rep')v.innerHTML=`${back}<h1>التقرير اليومي</h1>${sel('rn','كل العمليات',S.emp)}<input type="date" id="rd" aria-label="التاريخ" value="${rd}">${btn('اعرض','showRep()')}${box(dayText(rd,rn))}`,$('rn').value=rn;
 if(tab==='month')v.innerHTML=`${back}<h1>التقرير الشهري</h1><input type="month" id="mm" aria-label="الشهر" value="${mm}">${btn('اعرض','showMonth()')}${box(monthText(mm))}`;
 if(tab==='sup')v.innerHTML+=`<h2>دفعات الموردين</h2>${S.spay.map((p,i)=>`<div class="box">${esc(p.n)}: ${p.v} ج.م ${esc(p.m||'')}<div class="m">${day(p.d)} ${hm(p.d)}</div>${btn('إلغاء الدفعة',`cancelSpay(${i})`)}</div>`).reverse().slice(0,10).join('')||'<p class="m">مفيش دفعات.</p>'}`};
+function removePin(){if(locked()||!sure('nopin'))return;delete S.pin;delete S.rec;boss=false;msg='اتلغى القفل';save();draw()}
+const npDraw=draw;
+draw=function(){npDraw();if(!locked()&&S.pin&&tab==='menu')$('v').innerHTML+=btn('إلغاء القفل (شيل الرقم السري)','removePin()')};
+const newCode=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return String(a[0]%100000000).padStart(8,'0')};
+function useCode(){const c=$('rcv').value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');if(!S.rec||c!==S.rec){msg='رمز الاسترجاع غلط';return draw()}
+delete S.pin;delete S.rec;boss=false;save();go('menu');msg='اتفتح التطبيق. اعمل رقم سري جديد';draw()}
+const recDraw=draw;
+draw=function(){if(S.pin&&!S.rec&&!locked()){S.rec=newCode();save()}recDraw();const v=$('v');
+if(locked()&&tab==='login')v.innerHTML+=`<h2>نسيت الرقم السري؟</h2>${inp('rcv','رمز الاسترجاع (8 أرقام)')}${btn('افتح برمز الاسترجاع','useCode()')}`;
+if(!locked()&&S.pin&&tab==='menu')v.innerHTML+=`<div class="box low"><b>رمز الاسترجاع: ${esc(S.rec)}</b><div class="m">اكتبه في ورقة أو ابعته لنفسك. متوريهوش للموظف.</div></div>`};
 draw();
 </script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
