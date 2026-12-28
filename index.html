@@ -40,13 +40,20 @@ const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){msg='ال
 const day=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const inp=(id,p,v='',t='number')=>`<input id="${id}" type="${t}" placeholder="${p}" aria-label="${p}" value="${esc(v)}">`;
 const btn=(t,fn)=>`<button onclick="${fn}">${t}</button>`;
-const sure=k=>{if(ask===k){ask='';return true}ask=k;msg='دوس تاني للتأكيد';draw();return false};
+const sure=k=>{if(ask===k){ask='';return true}const b=lastBtn;if(b)confirmBox(b,()=>{ask=k;b.onclick()});return false};
 function debts(){const d=new Map,add=(n,v)=>d.set(n,(d.get(n)||0)+v);S.tx.forEach(t=>t.credit&&add(t.c,t.total));S.pay.forEach(p=>add(p.c,-p.v));return[...d].filter(a=>Math.abs(a[1])>.001)}
 function report(title,len){const now=day(Date.now()).slice(0,len),r=S.tx.filter(t=>t.sale&&day(t.d).slice(0,len)===now),sum=k=>f(r.reduce((a,t)=>a+t[k],0));return`<div class="box"><b>${title}</b><div>المبيعات: ${sum('total')} ج.م</div><div>المكسب: ${sum('profit')} ج.م</div><div class="m">${r.length} عملية بيع</div></div>`}
+let lastBtn=null;
+if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.closest('#ask'))lastBtn=b},true);
+function confirmBox(b,yes){const card=b.closest('.box'),name=card&&card.querySelector('b'),o=document.createElement('div');o.id='ask';
+o.style.cssText='position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:20px';
+o.innerHTML=`<div class="box" role="alertdialog" style="width:100%;max-width:360px;text-align:center"><b>متأكد من "${esc(b.textContent)}"؟</b><p>${esc(name?name.textContent:'')}</p><div class="g"><button id="yes">نعم</button><button id="no">لا</button></div></div>`;
+document.body.appendChild(o);o.querySelector('#no').onclick=()=>{ask='';o.remove()};o.querySelector('#yes').onclick=()=>{o.remove();yes()}}
+function askEdit(i){const go=()=>{edit=i;msg='';draw();scrollTo(0,0)};if(lastBtn)confirmBox(lastBtn,go);else go()}
 function draw(){const I=S.items;let h='';
 if(tab==='home'){const low=I.filter(x=>x.q<=x.min);h=`<header class="logo"><div><h1>دُرْج</h1><div class="m">كل بضاعتك في دُرج</div></div></header><div class="box"><div class="m">إجمالي المكسب</div><div class="big">${f(S.profit)} ج.م</div></div><div class="g"><div class="box"><div class="m">قيمة المخزون</div><b>${f(I.reduce((a,x)=>a+x.q*x.b,0))} ج.م</b></div><div class="box"><div class="m">ديون الزباين</div><b>${f(debts().reduce((a,x)=>a+x[1],0))} ج.م</b></div></div>${report('النهارده',10)}${report('الشهر ده',7)}<h2>محتاج تطلبه</h2>${low.map(x=>`<div class="box low"><b>${esc(x.n)}</b> (${x.q})</div>`).join('')||'<p>كله تمام.</p>'}`}
 if(tab==='move')h=`<h1>بيع وشراء</h1><select id="i" aria-label="الصنف">${I.map((x,i)=>`<option value="${i}">${esc(x.n)} (${x.q})</option>`).join('')}</select>${inp('q','الكمية')}${inp('c','اسم الزبون','','text')}<label><input type="checkbox" id="cr" style="width:auto"> بيع آجل (شُكُك)</label>${btn('سجل بيع','move(true)')}${btn('سجل شراء','move(false)')}<p role="status">${msg}</p>${inv?`<h2>الفاتورة</h2><textarea id="inv" rows="7" readonly>${esc(inv)}</textarea>${btn('انسخ الفاتورة','copy()')}`:''}<h2>آخر العمليات</h2>${S.tx.map((t,i)=>`<div class="box">${t.sale?'بيع':t.ret?'مرتجع':'شراء'} ${t.q} × ${esc(t.n)} = ${f(t.total)} ج.م<div class="m">${day(t.d)} ${esc(t.c)} ${t.credit?'(آجل)':''}</div>${t.sale?btn('الفاتورة',`bill(${i})`):''}${btn('إلغاء العملية',`undo(${i})`)}</div>`).reverse().slice(0,15).join('')}`;
-if(tab==='items'){const x=I[edit]||{};h=`<h1>الأصناف</h1><h2>${edit<0?'صنف جديد':'تعديل الصنف'}</h2>${inp('nn','اسم الصنف',x.n,'text')}${inp('nb','سعر الشراء',x.b)}${inp('ns','سعر البيع',x.s)}${inp('nm','الحد الأدنى',x.min)}${inp('nq','الرصيد',x.q)}${btn('احفظ الصنف','keep()')}<p role="status">${msg}</p>${I.map((x,i)=>`<div class="box ${x.q<=x.min?'low':''}"><b>${esc(x.n)}</b><div>الرصيد ${x.q}، سعر البيع ${x.s} ج.م</div><div class="g">${btn('تعديل',`edit=${i};msg='';draw();scrollTo(0,0)`)}${btn('حذف',`del(${i})`)}</div></div>`).join('')}`}
+if(tab==='items'){const x=I[edit]||{};h=`<h1>الأصناف</h1><h2>${edit<0?'صنف جديد':'تعديل الصنف'}</h2>${inp('nn','اسم الصنف',x.n,'text')}${inp('nb','سعر الشراء',x.b)}${inp('ns','سعر البيع',x.s)}${inp('nm','الحد الأدنى',x.min)}${inp('nq','الرصيد',x.q)}${btn('احفظ الصنف','keep()')}<p role="status">${msg}</p>${I.map((x,i)=>`<div class="box ${x.q<=x.min?'low':''}"><b>${esc(x.n)}</b><div>الرصيد ${x.q}، سعر البيع ${x.s} ج.م</div><div class="g">${btn('تعديل',`askEdit(${i})`)}${btn('حذف',`del(${i})`)}</div></div>`).join('')}`}
 if(tab==='debt'){const d=debts();h=`<h1>ديون الزباين</h1><p role="status">${msg}</p>${d.map(([n,v],i)=>`<div class="box"><b>${esc(n)}</b><div>${v>0?'عليه':'له'} ${f(Math.abs(v))} ج.م</div>${v>0?inp('p'+i,'المبلغ المدفوع')+btn('سجل السداد',`paid(${i})`):''}</div>`).join('')||'<p>مفيش ديون. سجل بيع آجل من صفحة البيع.</p>'}`}
 if(tab==='more')h=`<h1>النسخة الاحتياطية</h1><p class="m">البيانات على المتصفح ده بس. انسخ النص واحفظه.</p><textarea id="bk" rows="6">${esc(JSON.stringify(S))}</textarea>${btn('استرجع النسخة','restore()')}${btn('امسح الكل وابدأ من جديد','wipe()')}<p role="status">${msg}</p>`;
 $('v').innerHTML=h;
@@ -396,5 +403,15 @@ if(!locked()&&S.pin&&tab==='menu')v.innerHTML+=`<div class="box low"><b>رمز �
 const HUE={move:'#2dd4bf',items:'#60a5fa',buy:'#fb923c',h_cust:'#c084fc',debt:'#c084fc',stm:'#c084fc',sup:'#f472b6',cash:'#4ade80',h_rep:'#facc15',rep:'#facc15',pl:'#facc15',month:'#facc15',exp:'#38bdf8',menu:'#94a3b8',more:'#94a3b8',help:'#94a3b8',h_stock:'#60a5fa',count:'#60a5fa',log:'#60a5fa'};
 const stDraw=draw;
 draw=function(){if(typeof document!=='undefined'&&document.documentElement)document.documentElement.style.setProperty('--a',HUE[tab]||'#2dd4bf');stDraw()};
+function popup(title,text,yes,yesLabel){const old=document.getElementById('ask');if(old&&old.remove)old.remove();const o=document.createElement('div');o.id='ask';
+o.style.cssText='position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px';
+o.innerHTML=`<div class="box" role="alertdialog" style="width:100%;max-width:360px;max-height:80vh;overflow:auto;text-align:center"><b style="font-size:1.2rem">${esc(title)}</b><p>${esc(text)}</p>${yes?`<div class="g"><button id="yes">${esc(yesLabel)}</button><button id="no">لا</button></div>`:'<button id="no">تمام</button>'}</div>`;
+document.body.appendChild(o);o.querySelector('#no').onclick=()=>o.remove();if(yes)o.querySelector('#yes').onclick=()=>{o.remove();yes()}}
+const popRestore=restore;
+restore=function(){const text=$('bk').value;pend='';popRestore();
+if(pend&&pend===text)popup('استرجاع النسخة؟',msg.split('. دوس')[0]+'. البيانات الحالية هتتبدل بيها.',()=>{$('bk').value=text;popRestore();popup('✅ تم',msg)},'نعم، استرجع'),say('');else popup('⚠️ تنبيه',msg)};
+const popCount=applyCount;
+applyCount=function(){cntPend='';popCount();
+if(cntPend)popup('تطبيق الجرد؟',msg.split('. دوس')[0],()=>{popCount();popup('✅ تم',msg)},'نعم، طبّق'),say('');else popup('⚠️ تنبيه',msg)};
 draw();
 </script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
