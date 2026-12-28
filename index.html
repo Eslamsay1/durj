@@ -168,7 +168,7 @@ const cDel=del;
 del=function(i){X2();const x=S.items[i],len=S.items.length;cDel(i);if(S.items.length<len){adj(x.n,x.q,0,'حذف الصنف',x.b,x.b);save()}};
 const cBad=badData;
 badData=d=>cBad(d)||(['void','adj'].some(k=>d[k]!==undefined&&!(Array.isArray(d[k])&&d[k].every(a=>a&&typeof a==='object')))?'سجل الحركات تالف':'');
-const logRows=()=>{const kind=t=>t.cr?'مرتجع زبون':t.sale?'بيع':t.ret?'مرتجع مورد':'شراء';return[...S.tx.map(t=>[t.d,`${kind(t)}: ${t.n} × ${t.q} = ${f(t.total)}`]),...S.adj.map(a=>[a.d,`تسوية: ${a.n} من ${a.from} إلى ${a.to} (${a.why})${a.bf!==a.bt?` سعر الشراء ${a.bf} ← ${a.bt}`:''}`]),...S.void.map(v=>[v.at,v.k==='pay'?`إلغاء دفعة ${v.r.c}: ${v.r.v}`:v.k==='exp'?`إلغاء ${v.r.t}: ${v.r.v}`:`إلغاء ${kind(v.r)}: ${v.r.n} × ${v.r.q} = ${f(v.r.total)}`])].sort((a,b)=>b[0]-a[0])};
+const logRows=()=>{const kind=t=>t.cr?'مرتجع زبون':t.sale?'بيع':t.ret?'مرتجع مورد':'شراء';return[...S.tx.map(t=>[t.d,`${kind(t)}: ${t.n} × ${t.q} = ${f(t.total)}`]),...S.adj.map(a=>[a.d,`تسوية: ${a.n} من ${a.from} إلى ${a.to} (${a.why})${a.bf!==a.bt?` سعر الشراء ${a.bf} ← ${a.bt}`:''}`]),...S.spay.map(p=>[p.d,`دفعة لمورد: ${p.n} ${p.v}`]),...S.void.map(v=>[v.at,v.k==='spay'?`إلغاء دفعة مورد ${v.r.n}: ${v.r.v}`:v.k==='pay'?`إلغاء دفعة ${v.r.c}: ${v.r.v}`:v.k==='exp'?`إلغاء ${v.r.t}: ${v.r.v}`:`إلغاء ${kind(v.r)}: ${v.r.n} × ${v.r.q} = ${f(v.r.total)}`])].sort((a,b)=>b[0]-a[0])};
 const cDraw=draw;
 draw=function(){X2();cDraw();if(locked())return;const v=$('v');
 if(tab==='move')$('q').insertAdjacentHTML('afterend',inp('pc','سعر شراء الوحدة (للشراء بس)'));
@@ -314,6 +314,7 @@ const IC={sale:'<path d="M3 4h2l2.5 11h10L20 7H6"/><circle cx="9" cy="19" r="1.5
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
 const TILES=[['sale','المبيعات','move'],['box','المخزون','h_stock'],['truck','المشتريات','buy'],['users','العملاء','h_cust'],['hand','الموردين','sup'],['wallet','الخزنة','cash'],['chart','التقارير','h_rep'],['id','الموظفين','exp'],['gear','الإعدادات','menu']];
 const HUBS={h_stock:['المخزون',[['items','الأصناف'],['count','الجرد الفعلي'],['log','سجل الحركات']]],h_cust:['العملاء',[['debt','ديون الزباين'],['stm','كشف حساب']]],h_rep:['التقارير',[['rep','التقرير اليومي'],['pl','الأرباح والخسائر']]]};
+HUBS.h_rep[1].push(['month','التقرير الشهري المختصر']);
 function cashRows(){const by={},add=(m,v)=>by[m||'كاش']=r4((by[m||'كاش']||0)+v);add('كاش',S.open||0);
 S.tx.forEach(t=>{if(t.sale){if(!t.credit)add(t.m,t.total)}else if(!t.scredit)add('كاش',t.ret?t.total:-t.total)});S.pay.forEach(p=>add(p.m,p.v));S.spay.forEach(p=>add(p.m,-p.v));S.exp.forEach(e=>add('كاش',-e.v));return by}
 function setOpen(){const v=+$('op').value;if(!isFinite(v))return say('رقم غلط');S.open=v;msg='اتحفظ';save();draw()}
@@ -350,5 +351,24 @@ const scDraw=draw;
 draw=function(){stopScan();scDraw();
 if(tab==='items'&&!locked())$('nq').insertAdjacentHTML('afterend',inp('bar','الباركود (اختياري)',(S.items[edit]||{}).code||'','text')+btn('امسح باركود الصنف',"scan('item')"));
 if(tab==='move'||tab==='buy')$('i').insertAdjacentHTML('beforebegin',btn('امسح باركود',"scan('sell')"))};
+const hm=d=>{const x=new Date(d);return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')};
+const vText=v=>v.k==='spay'?`إلغاء دفعة مورد ${v.r.n}: ${v.r.v}`:v.k==='pay'?`إلغاء دفعة زبون ${v.r.c}: ${v.r.v}`:v.k==='exp'?`إلغاء ${v.r.t}: ${v.r.v}`:`إلغاء عملية: ${v.r.n} × ${v.r.q} = ${f(v.r.total)}`;
+function cancelSpay(i){if(!sure('spay'+i))return;S.void.push({k:'spay',at:Date.now(),r:S.spay[i]});S.spay.splice(i,1);msg='اتلغت دفعة المورد';save();draw()}
+function dayText(d,emp){const on=a=>day(a.d)===d,T=S.tx.filter(t=>on(t)&&(!emp||t.emp===emp)),E=S.exp.filter(e=>on(e)&&(!emp||e.e===emp)),P=emp?[]:S.pay.filter(on),SP=emp?[]:S.spay.filter(on);
+const ev=[...T.map(t=>[t.d,`${t.cr?'مرتجع زبون':t.sale?'بيع':t.ret?'مرتجع مورد':'شراء'}${t.no?' (فاتورة '+t.no+')':''}: ${t.n} × ${Math.abs(t.q)} = ${f(t.total)}${t.disc?' بعد خصم '+t.disc:''}${t.sale?' | '+(t.credit?'آجل':t.m||'كاش')+(t.c?' | '+t.c:'')+(t.emp?' | '+t.emp:''):(t.sup?' | '+t.sup:'')+(t.scredit?' | آجل':'')}`]),
+...P.map(p=>[p.d,`${p.v<0?'رد نقدي لزبون':'تحصيل من زبون'}: ${p.c} ${Math.abs(p.v)} ${p.m||''}`]),...SP.map(p=>[p.d,`دفعة لمورد: ${p.n} ${p.v} ${p.m||''}`]),...E.map(e=>[e.d,`${e.t}: ${e.v} ${e.e||''} ${e.o||''}`]),
+...(emp?[]:[...S.adj.filter(on).map(a=>[a.d,`تسوية ${a.n}: من ${a.from} إلى ${a.to} (${a.why})`]),...S.void.filter(v=>day(v.at)===d).map(v=>[v.at,vText(v)])])].sort((a,b)=>a[0]-b[0]);
+const s=T.filter(t=>t.sale),sum=a=>total(a.map(t=>t.total));
+return[`التقرير اليومي: ${d}${emp?' | '+emp:''}`,'',...(ev.length?ev.map(([t,x])=>`${d} ${hm(t)} | ${x.trim()}`):['مفيش عمليات']),'',`صافي المبيعات: ${sum(s)}`,`منها آجل: ${sum(s.filter(t=>t.credit))}`,`الخصومات: ${total(s.map(t=>t.disc||0))}`,`مكسب المبيعات: ${total(s.map(t=>t.profit))}`,`المشتريات: ${sum(T.filter(t=>!t.sale&&!t.ret))}`,`المصروفات: ${total(E.map(e=>e.v))}`,...(emp?[]:[`تحصيل الزباين: ${total(P.map(p=>p.v))}`,`دفعات الموردين: ${total(SP.map(p=>p.v))}`])].join('\n')}
+function monthText(m){const on=a=>day(a.d).slice(0,7)===m,T=S.tx.filter(on),s=T.filter(t=>t.sale),by={};s.forEach(t=>by[t.n]=(by[t.n]||0)+t.q);
+const top=Object.entries(by).filter(a=>a[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3),invs=new Set(s.filter(t=>!t.cr).map((t,i)=>t.no||'L'+i)).size;
+return[`ملخص شهر ${m}`,'',`عدد الفواتير: ${invs}`,...plText(m).split('\n').slice(1),'',`المشتريات: ${total(T.filter(t=>!t.sale&&!t.ret).map(t=>t.total))}`,`تحصيل الزباين: ${total(S.pay.filter(on).map(p=>p.v))}`,`دفعات الموردين: ${total(S.spay.filter(on).map(p=>p.v))}`,`ديون الزباين دلوقتي: ${total(debts().map(a=>a[1]))}`,`حساب الموردين دلوقتي: ${total(S.sup.map(bal))}`,'',`الأكثر مبيعاً: ${top.map(([n,q])=>n+' ('+q+')').join('، ')||'مفيش'}`].join('\n')}
+let mm=day(Date.now()).slice(0,7);
+function showMonth(){mm=$('mm').value||mm;draw()}
+const rpDraw=draw;
+draw=function(){rpDraw();if(locked())return;const v=$('v'),note=`<p role="status">${msg}</p>`,back='<button class="back" onclick="goBack()">→ رجوع</button>',box=t=>`<textarea id="inv" rows="18" readonly>${esc(t)}</textarea>${btn('انسخ التقرير','copy()')}${note}`;
+if(tab==='rep')v.innerHTML=`${back}<h1>التقرير اليومي</h1>${sel('rn','كل العمليات',S.emp)}<input type="date" id="rd" aria-label="التاريخ" value="${rd}">${btn('اعرض','showRep()')}${box(dayText(rd,rn))}`,$('rn').value=rn;
+if(tab==='month')v.innerHTML=`${back}<h1>التقرير الشهري</h1><input type="month" id="mm" aria-label="الشهر" value="${mm}">${btn('اعرض','showMonth()')}${box(monthText(mm))}`;
+if(tab==='sup')v.innerHTML+=`<h2>دفعات الموردين</h2>${S.spay.map((p,i)=>`<div class="box">${esc(p.n)}: ${p.v} ج.م ${esc(p.m||'')}<div class="m">${day(p.d)} ${hm(p.d)}</div>${btn('إلغاء الدفعة',`cancelSpay(${i})`)}</div>`).reverse().slice(0,10).join('')||'<p class="m">مفيش دفعات.</p>'}`};
 draw();
 </script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script></body></html>
